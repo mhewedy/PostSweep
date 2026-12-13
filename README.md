@@ -132,8 +132,9 @@ your password. [Privacy policy](PRIVACY.md).
 The extension is in [`src`](src). Load that folder with **Load unpacked**. It uses X's internal,
 undocumented API, which can change at any time.
 
-Push a tag such as `v0.1.0` and GitHub Actions publishes a release with the zip. Web Store
-publishing is described in [`store/listing.md`](store/listing.md).
+Every push to `main` publishes a release with the zip, so the download link is always the
+latest. Pushing a tag such as `v0.2.0` also sends that version to the Chrome Web Store, once
+that is set up. Web Store publishing is described in [`store/listing.md`](store/listing.md).
 
 PostSweep is not affiliated with or endorsed by X Corp.
 </details>

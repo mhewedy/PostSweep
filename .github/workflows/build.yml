@@ -18,10 +18,16 @@ jobs:
       - name: Check the scripts for syntax errors
         run: for file in src/*.js; do node --check "$file"; done
 
-      - name: Take the version from the tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      # A tag v1.2.3 gives version 1.2.3; a push to main gives 0.1.<build number>.
+      - name: Set the version
         run: |
-          jq --arg v "${GITHUB_REF_NAME#v}" '.version = $v' src/manifest.json > manifest.tmp
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.1.$GITHUB_RUN_NUMBER"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          jq --arg v "$version" '.version = $v' src/manifest.json > manifest.tmp
           mv manifest.tmp src/manifest.json
 
       - name: Zip the extension
@@ -48,9 +54,9 @@ jobs:
           curl --fail-with-body -sS -H "Authorization: Bearer $token" -X POST "$api/v2/$ITEM:publish"
 
       - name: Publish a release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" post-sweep.zip --title "PostSweep $GITHUB_REF_NAME" \
+          gh release create "v$VERSION" post-sweep.zip --target "$GITHUB_SHA" --title "PostSweep v$VERSION" \
             --notes "Unzip post-sweep.zip, open chrome://extensions, turn on Developer mode, click Load unpacked and pick the unzipped folder."
