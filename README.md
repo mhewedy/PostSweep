@@ -20,8 +20,8 @@ Left out on purpose: following, lists, direct messages, blocks and mutes.
 2. Enter your handle and the cutoff date, and tick the types.
 3. Click **Preview**. Keep the X tab visible while it scrolls. Nothing is removed.
 4. Untick anything you want to keep.
-5. Click **Delete**, then click again to confirm. It removes 5 items by default.
-6. Check on X that they are gone (especially reposts), then set the limit to 0.
+5. Click **Delete**, choose how many (50 by default) or all. The oldest go first.
+6. The first time, delete a few and check on X that they are gone (especially reposts).
 
 Closing the side panel stops the work. The preview list is saved.
 

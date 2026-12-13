@@ -84,7 +84,13 @@
     li p { margin: 4px 0 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
     .footer { position: fixed; inset: auto 0 0 0; background: var(--card); border-top: 1px solid var(--line); padding: 10px 12px; }
-    .footer input[type="number"] { width: 64px; }
+    dialog { width: min(320px, calc(100vw - 24px)); padding: 16px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px #0004; }
+    dialog::backdrop { background: #0007; }
+    dialog h2 { margin: 0 0 4px; font-size: 15px; }
+    dialog p { margin: 0 0 12px; color: var(--muted); }
+    .choices { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    #deleteSome { order: -2; background: var(--danger); color: #fff; }
+    #deleteAll { order: -1; background: transparent; color: var(--danger); border: 1px solid var(--danger); }
 
     .date { width: 100%; text-align: left; font-weight: 400; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
     .date::after { content: "▾"; float: right; color: var(--muted); }
@@ -140,10 +146,23 @@
     </div>
     <ul id="list"></ul>
     <div class="footer row">
-      <label class="row" title="0 = no limit">Max <input id="limit" type="number" min="0" value="5"></label>
       <button id="delete" class="danger">Delete</button>
     </div>
   </div>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <h2>Delete how many?</h2>
+      <p><span id="ticked"></span> Oldest go first. This can't be undone.</p>
+      <label><span class="title">Number of items</span><input id="limit" type="number" min="1" value="50"></label>
+      <div class="choices">
+        <!-- Cancel comes first so that pressing Enter never deletes. -->
+        <button value="cancel" class="ghost">Cancel</button>
+        <button value="some" id="deleteSome"></button>
+        <button value="all" id="deleteAll"></button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="picker" popover>
     <div class="presets">

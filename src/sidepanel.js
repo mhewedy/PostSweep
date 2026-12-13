@@ -5,7 +5,6 @@ const DELAY_MS = 2000;
 let items = []; // the preview list; kept in storage so you can carry on later
 let tabId = null;
 let stopRequested = false;
-let confirming = false;
 let onProgress = null; // updates the step being scanned
 
 const status = (text) => ($("status").textContent = text);
@@ -96,7 +95,7 @@ function render() {
     box.checked = item.selected;
     box.onchange = () => {
       item.selected = box.checked;
-      resetDelete();
+      updateCounts();
       save();
     };
 
@@ -125,19 +124,30 @@ function render() {
     return row;
   }));
   $("results").hidden = items.length === 0;
-  resetDelete();
+  updateCounts();
 }
 
-// How many ticked items the next delete would take.
-function queueSize() {
-  const selected = items.filter((i) => i.selected).length;
-  return Math.min(selected, Number($("limit").value) || Infinity);
+const tickedCount = () => items.filter((i) => i.selected).length;
+
+function updateCounts() {
+  $("delete").textContent = "Delete…";
+  $("count").textContent = `${tickedCount()} of ${items.length} selected`;
 }
 
-function resetDelete() {
-  confirming = false;
-  $("delete").textContent = `Delete ${queueSize()}`;
-  $("count").textContent = `${items.filter((i) => i.selected).length} of ${items.length} selected`;
+// Ask how many to delete. This dialog is also the confirmation.
+function askHowMany() {
+  if (!tickedCount()) return status("Nothing is ticked.");
+  $("ticked").textContent = `${tickedCount()} ticked.`;
+  $("deleteAll").textContent = `Delete all ${tickedCount()}`;
+  updateChoice();
+  $("confirm").returnValue = ""; // Esc must not repeat the last choice
+  $("confirm").showModal();
+}
+
+function updateChoice() {
+  const count = Math.min(Math.floor(Number($("limit").value)), tickedCount());
+  $("deleteSome").disabled = !(count > 0);
+  $("deleteSome").textContent = count > 0 ? `Delete ${count}` : "Enter a number";
 }
 
 function setBusy(busy) {
@@ -206,17 +216,8 @@ async function preview() {
   status([`Scan ${stopRequested ? "stopped" : "finished"} in ${elapsed(start)}. Nothing removed yet. ${counts.join(", ")}`, ...problems].join("\n"));
 }
 
-async function deleteSelected() {
-  const limit = Number($("limit").value) || Infinity;
+async function deleteSelected(limit) {
   const queue = items.filter((i) => i.selected).slice(0, limit);
-  if (!queue.length) return status("Nothing is ticked.");
-  if (!confirming) {
-    confirming = true;
-    $("delete").textContent = `Click again to permanently delete ${queue.length}`;
-    return;
-  }
-  resetDelete();
-  setBusy(true);
   $("steps").replaceChildren();
   tabId = await activeTabId();
   await open("https://x.com/home");
@@ -273,17 +274,19 @@ async function run(task) {
 }
 
 $("preview").onclick = () => run(preview);
-$("delete").onclick = () => {
-  // The first click only asks for confirmation.
-  if (confirming) run(deleteSelected);
-  else deleteSelected();
+$("delete").onclick = askHowMany;
+$("confirm").onclose = () => {
+  const choice = $("confirm").returnValue;
+  if (choice !== "some" && choice !== "all") return;
+  const limit = choice === "all" ? Infinity : Math.floor(Number($("limit").value));
+  run(() => deleteSelected(limit));
 };
 $("stop").onclick = () => {
   stopRequested = true;
   send({ type: "stop" }).catch(() => {});
   status("Stopping...");
 };
-$("limit").oninput = resetDelete;
+$("limit").oninput = updateChoice;
 $("all").onchange = () => {
   items.forEach((i) => (i.selected = $("all").checked));
   render();
