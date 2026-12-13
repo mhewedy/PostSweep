@@ -40,7 +40,14 @@
     }
     .chip span::before { content: ""; width: 14px; height: 14px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
     .chip:hover span { border-color: var(--ink); }
-    .chip input:checked + span { color: var(--ink); border-color: transparent; background: var(--soft); }
+    .chip input:checked + span { color: var(--ink); border-color: var(--ink); background: var(--soft); }
+    /* Selected: filled tick. Unselected: empty circle and dashed outline. */
+    .chip span::after { content: ""; box-sizing: border-box; width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid currentColor; }
+    .chip input:checked + span::after { content: "✓"; border: 0; background: var(--ink); color: var(--card); font-size: 10px; line-height: 15px; text-align: center; }
+    .chip input:not(:checked) + span { border: 1px dashed var(--muted); opacity: .75; }
+    /* Unticked list items fade back. */
+    li label:has(input:not(:checked)) { background: transparent; border-style: dashed; }
+    li label:has(input:not(:checked)) div { opacity: .55; }
     /* One soft colour per type. */
     .chip.post { --soft: #dceefb; --ink: #1b6ca8; }
     .chip.repost { --soft: #dcf3e6; --ink: #1f7a4f; }
