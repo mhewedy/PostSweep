@@ -249,6 +249,7 @@ chrome.runtime.onMessage.addListener((message) => {
   items = saved.items || [];
   $("handle").value = saved.handle || "";
   $("cutoff").value = saved.cutoff || "";
+  window.showCutoff();
   render();
   if (!saved.handle) {
     tabId = await activeTabId();
