@@ -6,6 +6,7 @@ let items = []; // the preview list; kept in storage so you can carry on later
 let tabId = null;
 let stopRequested = false;
 let onProgress = null; // updates the step being scanned
+let cover = null; // connection that keeps the X page greyed out
 
 const status = (text) => {
   $("status").textContent = text;
@@ -39,7 +40,9 @@ async function open(url) {
     const tab = await chrome.tabs.get(tabId);
     if (tab.status === "complete") {
       try {
-        return await send({ type: "ping" });
+        const page = await send({ type: "ping" });
+        cover = chrome.tabs.connect(tabId, { name: "cover" });
+        return page;
       } catch {
         // Content script not ready yet.
       }
@@ -309,6 +312,8 @@ async function run(task) {
     ring("failed");
     status(`Error: ${error.message}`);
   }
+  cover?.disconnect();
+  cover = null;
   setBusy(false);
 }
 

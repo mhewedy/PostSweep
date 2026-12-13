@@ -154,6 +154,22 @@ async function remove(kind, id) {
   return { removed: true };
 }
 
+// While the panel is working, grey out and blur the page. The panel holds a connection
+// open for that long, so the cover also goes away if the panel is closed.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== "cover") return;
+  const cover = document.createElement("div");
+  cover.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;" +
+    "justify-content:center;background:rgba(90,100,110,.45);backdrop-filter:blur(4px);";
+  const note = document.createElement("div");
+  note.textContent = "PostSweep is working. Watch the side panel.";
+  note.style.cssText = "background:#fff;color:#0f1419;padding:14px 22px;border-radius:14px;" +
+    "font:600 16px system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.25);";
+  cover.append(note);
+  document.documentElement.append(cover);
+  port.onDisconnect.addListener(() => cover.remove());
+});
+
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
   if (message.type === "ping") {
     const profile = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
