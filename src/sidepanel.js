@@ -189,9 +189,15 @@ async function preview() {
     let details = "nothing seen yet";
     setStep(index, "active", "opening page...");
     status(`${header}: opening ${label}`);
-    onProgress = ({ seen, matched, reached }) => {
+    onProgress = ({ seen, matched, reached, retryAt }) => {
       details = `${seen} seen, ${matched} match`;
       const at = reached ? `, now at ${monthOf(reached)}` : "";
+      if (retryAt) {
+        const time = new Date(retryAt).toLocaleTimeString();
+        setStep(index, "active", `${details}${at}. X paused loading, retrying at ${time}`);
+        status(`${header}: X stopped loading ${label}. Waiting until ${time}, then retrying.\nClick Stop to keep what was found.`);
+        return;
+      }
       setStep(index, "active", details + at);
       status(`${header}: scanning ${label}\n${found.size} found in earlier steps · ${elapsed(start)} elapsed`);
     };
@@ -204,7 +210,12 @@ async function preview() {
           found.set(`${item.kind}:${item.id}`, { ...item, selected: true });
         }
       }
-      setStep(index, "done", stopRequested ? `${details} (stopped)` : details);
+      if (result.incomplete) {
+        setStep(index, "failed", `${details}. Cut off by X`);
+        problems.push(`${label}: X stopped loading, so older items may be missing. Try again later.`);
+      } else {
+        setStep(index, "done", stopRequested ? `${details} (stopped)` : details);
+      }
     } catch (error) {
       setStep(index, "failed", error.message);
       problems.push(`${label}: ${error.message}`);

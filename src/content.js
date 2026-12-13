@@ -58,27 +58,56 @@ function harvest(me, seen, found) {
   return reached;
 }
 
+// The button X shows under "Something went wrong" (English or Arabic interface).
+function retryButton() {
+  return [...document.querySelectorAll('[data-testid="primaryColumn"] button')]
+    .find((b) => /^(retry|إعادة المحاولة)$/i.test(b.textContent.trim()));
+}
+
+// Minutes to wait before each retry, in a row.
+const BACKOFF = [1, 2, 4, 8, 15, 15];
+
 async function scan(me, kinds, before) {
   stopRequested = false;
   const seen = new Set();
   const found = new Map();
   let previous = 0;
+  let retries = 0;
+  let incomplete = false;
   window.scrollTo(0, 0);
   await sleep(2500);
   let lastNew = Date.now();
   // Give up after 25 seconds without a new post, to allow for slow loading.
   while (Date.now() - lastNew < 25000 && !stopRequested) {
     const reached = harvest(me.toLowerCase(), seen, found);
-    if (seen.size > previous) lastNew = Date.now();
+    if (seen.size > previous) {
+      lastNew = Date.now();
+      retries = 0;
+    }
     previous = seen.size;
     const matched = [...found.values()]
       .filter((i) => kinds.includes(i.kind) && Date.parse(i.date) < before).length;
     chrome.runtime.sendMessage({ type: "progress", seen: seen.size, matched, reached }).catch(() => {});
+    // X stopped loading, usually a rate limit: wait, then press its Retry button.
+    if (retryButton()) {
+      if (retries === BACKOFF.length) {
+        incomplete = true;
+        break;
+      }
+      const retryAt = Date.now() + BACKOFF[retries++] * 60000;
+      chrome.runtime.sendMessage({ type: "progress", seen: seen.size, matched, reached, retryAt }).catch(() => {});
+      while (Date.now() < retryAt && !stopRequested) await sleep(1000);
+      const button = retryButton();
+      if (button && !stopRequested) button.click();
+      await sleep(3000);
+      lastNew = Date.now();
+      continue;
+    }
     // Much bigger steps would skip posts, because X only draws those near the screen.
     window.scrollBy(0, window.innerHeight * 1.5);
     await sleep(600);
   }
-  return [...found.values()];
+  return { items: [...found.values()], incomplete };
 }
 
 async function lookUpOperationIds() {
@@ -133,7 +162,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     stopRequested = true;
     reply({});
   } else if (message.type === "scan") {
-    scan(message.handle, message.kinds, message.before).then((items) => reply({ items }), (e) => reply({ error: e.message }));
+    scan(message.handle, message.kinds, message.before).then(reply, (e) => reply({ error: e.message }));
     return true; // reply later
   } else if (message.type === "remove") {
     remove(message.kind, message.id).then(reply, (e) => reply({ error: e.message }));
