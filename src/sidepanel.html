@@ -77,29 +77,6 @@
     #days button:hover:enabled { background: var(--accent-soft); }
     #days button.today { box-shadow: inset 0 0 0 1px var(--accent); }
     #days button.chosen { background: var(--accent); color: #fff; font-weight: 600; }
-
-    /* Main action buttons */
-    #preview, #stop, #delete {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      height: 40px; border-radius: 10px; transition: filter .15s, transform .05s, box-shadow .15s;
-    }
-    #preview { background: linear-gradient(180deg, #35adf8, #1485d8); box-shadow: 0 2px 8px #1d9bf055; }
-    #delete { background: linear-gradient(180deg, #ef3b70, #cc1850); box-shadow: 0 2px 8px #e0245e55; }
-    #stop { color: var(--danger); border: 1px solid var(--danger); background: transparent; }
-    #stop:disabled { display: none; }
-    #preview:hover:enabled, #delete:hover:enabled { filter: brightness(1.08); }
-    #stop:hover:enabled { background: #e0245e18; }
-    #preview:active:enabled, #stop:active:enabled, #delete:active:enabled { transform: translateY(1px); box-shadow: none; }
-    #preview:disabled, #delete:disabled { box-shadow: none; }
-
-    /* Icons are masks, so they take the button's text colour. */
-    #preview::before, #stop::before, #delete::before {
-      content: ""; width: 16px; height: 16px; background: currentColor;
-      mask: var(--icon) center / contain no-repeat;
-    }
-    #preview { --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>'); }
-    #stop { --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>'); }
-    #delete { --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'); }
   </style>
 </head>
 <body>
