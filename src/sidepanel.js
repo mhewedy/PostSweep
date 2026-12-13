@@ -92,8 +92,8 @@ function showSteps(steps) {
   };
 }
 
-const monthOf = (date) =>
-  new Date(date).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+const dayOf = (date) =>
+  new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const elapsed = (start) => {
   const seconds = Math.round((Date.now() - start) / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -212,7 +212,7 @@ async function preview() {
     onProgress = ({ seen, matched, reached, retryAt }) => {
       details = `${seen} seen, ${matched} match`;
       setStep(index, "active", details, matched);
-      const at = reached ? `, now at ${monthOf(reached)}` : "";
+      const at = reached ? `, now at ${dayOf(reached)}` : "";
       if (retryAt) {
         const time = new Date(retryAt).toLocaleTimeString();
         setStep(index, "active", `${details}${at}. X paused loading, retrying at ${time}`);
@@ -220,7 +220,8 @@ async function preview() {
         return;
       }
       setStep(index, "active", details + at);
-      status(`${header}: scanning ${label}\n${found.size} found in earlier steps · ${elapsed(start)} elapsed`);
+      const date = reached ? `Reached ${dayOf(reached)}\n` : "";
+      status(`${header}: scanning ${label}\n${date}${found.size} found in earlier steps · ${elapsed(start)} elapsed`);
     };
     try {
       await open(url);
