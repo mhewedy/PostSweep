@@ -7,7 +7,21 @@ let tabId = null;
 let stopRequested = false;
 let onProgress = null; // updates the step being scanned
 
-const status = (text) => ($("status").textContent = text);
+const status = (text) => {
+  $("status").textContent = text;
+  $("activity").hidden = !text;
+};
+
+// state: idle (no ring), busy, done, stopped or failed
+function ring(state, fraction) {
+  $("ring").dataset.state = state;
+  if (fraction === undefined) return;
+  const percent = Math.round(fraction * 100);
+  const arc = $("ring").querySelector(".value");
+  arc.style.strokeDasharray = `${percent} 100`;
+  arc.style.visibility = percent ? "visible" : "hidden"; // no dot at 0%
+  $("ring").querySelector("text").textContent = state === "done" ? "✓" : `${percent}%`;
+}
 const send = (message) => chrome.tabs.sendMessage(tabId, message);
 const chosenKinds = () =>
   [...document.querySelectorAll('input[name="kind"]:checked')].map((box) => box.value);
@@ -53,21 +67,28 @@ function pagesFor(kinds, handle, cutoff, deep) {
   return pages;
 }
 
-// One row per page to scan. Returns a function that updates a row.
+// One card per page to scan. Returns a function that updates a card.
+const KIND_OF_STEP = { Reposts: "repost", Likes: "like", Bookmarks: "bookmark" };
 function showSteps(steps) {
+  const make = (tag, className, text = "") => {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    return element;
+  };
   const rows = steps.map(({ label }) => {
-    const row = document.createElement("li");
-    const name = document.createElement("b");
-    name.textContent = label;
-    const detail = document.createElement("span");
-    detail.textContent = "waiting";
-    row.append(name, detail);
+    const row = make("li", `t-${KIND_OF_STEP[label] || "post"}`);
+    row.dataset.state = "waiting";
+    const words = make("div", "words");
+    words.append(make("b", "", label), make("span", "detail", "waiting"));
+    row.append(make("i", "icon"), words, make("em", "count"), make("i", "slide"));
     return row;
   });
   $("steps").replaceChildren(...rows);
-  return (index, state, text) => {
-    rows[index].className = state;
-    rows[index].lastChild.textContent = text;
+  return (index, state, text, count) => {
+    rows[index].dataset.state = state;
+    rows[index].querySelector(".detail").textContent = text;
+    if (count !== undefined) rows[index].querySelector(".count").textContent = count;
   };
 }
 
@@ -155,8 +176,8 @@ function setBusy(busy) {
   $("delete").disabled = busy;
   $("stop").disabled = !busy;
   $("clear").disabled = busy;
-  $("progress").hidden = !busy;
-  $("progress").removeAttribute("value"); // moving bar until a total is known
+  if (busy) ring("busy", 0);
+  else if ($("ring").dataset.state === "busy") ring("idle");
 }
 
 async function preview() {
@@ -177,20 +198,20 @@ async function preview() {
   const steps = pagesFor(kinds, handle, cutoff, $("deep").checked);
   const setStep = showSteps(steps);
   const start = Date.now();
-  $("progress").max = steps.length;
 
   for (const [index, { label, url }] of steps.entries()) {
     if (stopRequested) {
-      setStep(index, "", "skipped");
+      setStep(index, "skipped", "skipped");
       continue;
     }
-    $("progress").value = index;
-    const header = `Step ${index + 1} of ${steps.length} (${Math.round((index / steps.length) * 100)}% done)`;
+    ring("busy", index / steps.length);
+    const header = `Step ${index + 1} of ${steps.length}`;
     let details = "nothing seen yet";
     setStep(index, "active", "opening page...");
     status(`${header}: opening ${label}`);
     onProgress = ({ seen, matched, reached, retryAt }) => {
       details = `${seen} seen, ${matched} match`;
+      setStep(index, "active", details, matched);
       const at = reached ? `, now at ${monthOf(reached)}` : "";
       if (retryAt) {
         const time = new Date(retryAt).toLocaleTimeString();
@@ -228,6 +249,7 @@ async function preview() {
   render();
   await save();
   const counts = kinds.map((k) => `${k}: ${items.filter((i) => i.kind === k).length}`);
+  ring(stopRequested ? "stopped" : problems.length ? "failed" : "done", stopRequested || problems.length ? undefined : 1);
   status([`Scan ${stopRequested ? "stopped" : "finished"} in ${elapsed(start)}. Nothing removed yet. ${counts.join(", ")}`, ...problems].join("\n"));
 }
 
@@ -264,12 +286,12 @@ async function deleteSelected(limit) {
       errors.push(`${item.kind} ${item.id}: ${result.error}`);
       if (failures === 5) break;
     }
-    $("progress").max = queue.length;
-    $("progress").value = removed;
+    ring("busy", removed / queue.length);
     await sleep(DELAY_MS + Math.random() * 1000);
   }
 
   render();
+  ring(stopRequested ? "stopped" : errors.length ? "failed" : "done", removed / queue.length);
   status([
     `Removed ${removed} of ${queue.length}.${failures === 5 ? " Stopped after 5 failures in a row." : ""}`,
     ...errors.slice(-5),
@@ -283,6 +305,7 @@ async function run(task) {
   try {
     await task();
   } catch (error) {
+    ring("failed");
     status(`Error: ${error.message}`);
   }
   setBusy(false);
