@@ -36,12 +36,14 @@ function kindOf(article, author, me) {
 
 // X removes off-screen posts from the page, so this runs after every scroll.
 function harvest(me, seen, found) {
+  let reached = null; // date of the lowest post on screen
   for (const article of document.querySelectorAll('article[data-testid="tweet"]')) {
     const time = article.querySelector("time");
     const link = time && time.closest("a");
     if (!link) continue; // ads have no timestamp link
     const [, author, , id] = new URL(link.href).pathname.split("/");
     seen.add(id);
+    reached = time.dateTime;
     const kind = kindOf(article, author, me);
     if (!kind) continue;
     const text = article.querySelector('[data-testid="tweetText"]');
@@ -53,9 +55,10 @@ function harvest(me, seen, found) {
       text: text ? text.innerText : "",
     });
   }
+  return reached;
 }
 
-async function scan(me) {
+async function scan(me, kinds, before) {
   stopRequested = false;
   const seen = new Set();
   const found = new Map();
@@ -65,10 +68,12 @@ async function scan(me) {
   let lastNew = Date.now();
   // Give up after 25 seconds without a new post, to allow for slow loading.
   while (Date.now() - lastNew < 25000 && !stopRequested) {
-    harvest(me.toLowerCase(), seen, found);
+    const reached = harvest(me.toLowerCase(), seen, found);
     if (seen.size > previous) lastNew = Date.now();
     previous = seen.size;
-    chrome.runtime.sendMessage({ type: "progress", seen: seen.size }).catch(() => {});
+    const matched = [...found.values()]
+      .filter((i) => kinds.includes(i.kind) && Date.parse(i.date) < before).length;
+    chrome.runtime.sendMessage({ type: "progress", seen: seen.size, matched, reached }).catch(() => {});
     // Much bigger steps would skip posts, because X only draws those near the screen.
     window.scrollBy(0, window.innerHeight * 1.5);
     await sleep(600);
@@ -128,7 +133,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     stopRequested = true;
     reply({});
   } else if (message.type === "scan") {
-    scan(message.handle).then((items) => reply({ items }), (e) => reply({ error: e.message }));
+    scan(message.handle, message.kinds, message.before).then((items) => reply({ items }), (e) => reply({ error: e.message }));
     return true; // reply later
   } else if (message.type === "remove") {
     remove(message.kind, message.id).then(reply, (e) => reply({ error: e.message }));

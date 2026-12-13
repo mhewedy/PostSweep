@@ -6,6 +6,7 @@ let items = []; // the preview list; kept in storage so you can carry on later
 let tabId = null;
 let stopRequested = false;
 let confirming = false;
+let onProgress = null; // updates the step being scanned
 
 const status = (text) => ($("status").textContent = text);
 const send = (message) => chrome.tabs.sendMessage(tabId, message);
@@ -37,20 +38,46 @@ async function open(url) {
 
 function pagesFor(kinds, handle, cutoff, deep) {
   const pages = [];
+  const add = (label, url) => pages.push({ label, url });
   if (kinds.includes("post")) {
     // Search starts right at the cutoff date, so newer posts are never scrolled through.
     const query = encodeURIComponent(`from:${handle} until:${cutoff}`);
-    pages.push(`https://x.com/search?q=${query}&src=typed_query&f=live`);
+    add("Posts", `https://x.com/search?q=${query}&src=typed_query&f=live`);
   }
-  if (kinds.includes("repost")) pages.push(`https://x.com/${handle}/reposts`);
+  if (kinds.includes("repost")) add("Reposts", `https://x.com/${handle}/reposts`);
   // The profile starts at today: slow, but can find items the pages above miss.
   if (deep && (kinds.includes("post") || kinds.includes("repost"))) {
-    pages.push(`https://x.com/${handle}/with_replies`);
+    add("Deep scan", `https://x.com/${handle}/with_replies`);
   }
-  if (kinds.includes("like")) pages.push(`https://x.com/${handle}/likes`);
-  if (kinds.includes("bookmark")) pages.push("https://x.com/i/bookmarks");
+  if (kinds.includes("like")) add("Likes", `https://x.com/${handle}/likes`);
+  if (kinds.includes("bookmark")) add("Bookmarks", "https://x.com/i/bookmarks");
   return pages;
 }
+
+// One row per page to scan. Returns a function that updates a row.
+function showSteps(steps) {
+  const rows = steps.map(({ label }) => {
+    const row = document.createElement("li");
+    const name = document.createElement("b");
+    name.textContent = label;
+    const detail = document.createElement("span");
+    detail.textContent = "waiting";
+    row.append(name, detail);
+    return row;
+  });
+  $("steps").replaceChildren(...rows);
+  return (index, state, text) => {
+    rows[index].className = state;
+    rows[index].lastChild.textContent = text;
+  };
+}
+
+const monthOf = (date) =>
+  new Date(date).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+const elapsed = (start) => {
+  const seconds = Math.round((Date.now() - start) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
 
 function save() {
   return chrome.storage.local.set({
@@ -133,21 +160,42 @@ async function preview() {
   const problems = [];
   tabId = await activeTabId();
 
-  for (const url of pagesFor(kinds, handle, cutoff, $("deep").checked)) {
-    if (stopRequested) break;
-    status(`Opening ${url}`);
+  const steps = pagesFor(kinds, handle, cutoff, $("deep").checked);
+  const setStep = showSteps(steps);
+  const start = Date.now();
+  $("progress").max = steps.length;
+
+  for (const [index, { label, url }] of steps.entries()) {
+    if (stopRequested) {
+      setStep(index, "", "skipped");
+      continue;
+    }
+    $("progress").value = index;
+    const header = `Step ${index + 1} of ${steps.length} (${Math.round((index / steps.length) * 100)}% done)`;
+    let details = "nothing seen yet";
+    setStep(index, "active", "opening page...");
+    status(`${header}: opening ${label}`);
+    onProgress = ({ seen, matched, reached }) => {
+      details = `${seen} seen, ${matched} match`;
+      const at = reached ? `, now at ${monthOf(reached)}` : "";
+      setStep(index, "active", details + at);
+      status(`${header}: scanning ${label}\n${found.size} found in earlier steps · ${elapsed(start)} elapsed`);
+    };
     try {
       await open(url);
-      const result = await send({ type: "scan", handle });
+      const result = await send({ type: "scan", handle, kinds, before: before.getTime() });
       if (result.error) throw new Error(result.error);
       for (const item of result.items) {
         if (kinds.includes(item.kind) && new Date(item.date) < before) {
           found.set(`${item.kind}:${item.id}`, { ...item, selected: true });
         }
       }
+      setStep(index, "done", stopRequested ? `${details} (stopped)` : details);
     } catch (error) {
-      problems.push(`${url}: ${error.message}`);
+      setStep(index, "failed", error.message);
+      problems.push(`${label}: ${error.message}`);
     }
+    onProgress = null;
   }
 
   items = [...found.values()].sort((a, b) => a.date.localeCompare(b.date));
@@ -155,7 +203,7 @@ async function preview() {
   render();
   await save();
   const counts = kinds.map((k) => `${k}: ${items.filter((i) => i.kind === k).length}`);
-  status([`Nothing removed yet. ${counts.join(", ")}`, ...problems].join("\n"));
+  status([`Scan ${stopRequested ? "stopped" : "finished"} in ${elapsed(start)}. Nothing removed yet. ${counts.join(", ")}`, ...problems].join("\n"));
 }
 
 async function deleteSelected() {
@@ -169,6 +217,7 @@ async function deleteSelected() {
   }
   resetDelete();
   setBusy(true);
+  $("steps").replaceChildren();
   tabId = await activeTabId();
   await open("https://x.com/home");
 
@@ -177,6 +226,7 @@ async function deleteSelected() {
   const errors = [];
   for (const item of queue) {
     if (stopRequested) break;
+    status(`Removed ${removed} of ${queue.length} (${Math.round((removed / queue.length) * 100)}%)\nDeleting ${item.kind} from ${item.date.slice(0, 10)}: ${item.text.slice(0, 60)}`);
     let result;
     try {
       result = await send({ type: "remove", kind: item.kind, id: item.id });
@@ -198,7 +248,6 @@ async function deleteSelected() {
       errors.push(`${item.kind} ${item.id}: ${result.error}`);
       if (failures === 5) break;
     }
-    status(`Removed ${removed} of ${queue.length}`);
     $("progress").max = queue.length;
     $("progress").value = removed;
     await sleep(DELAY_MS + Math.random() * 1000);
@@ -241,7 +290,7 @@ $("all").onchange = () => {
   save();
 };
 chrome.runtime.onMessage.addListener((message) => {
-  if (message.type === "progress") status(`Scanning... ${message.seen} posts seen`);
+  if (message.type === "progress" && onProgress) onProgress(message);
 });
 
 (async () => {
