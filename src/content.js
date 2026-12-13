@@ -1,0 +1,135 @@
+// Runs on x.com. Reads the posts on the current page and removes single items on request.
+
+// Public token that the x.com web app itself sends; your login comes from cookies.
+const BEARER = "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
+
+// Fallback operation IDs. X changes them, so current ones are looked up first.
+const OPS = {
+  DeleteTweet: "VaenaVgh5q5ih7kvyVjgtg",
+  DeleteRetweet: "iQtK4dl5hBmXewYZuEOKVw",
+  UnfavoriteTweet: "ZYKSe-w7KEslx3JhSIk5LA",
+  DeleteBookmark: "Wlmlj2-xzyS1GN3a6cj-mQ",
+};
+
+const ACTIONS = {
+  post: ["DeleteTweet", (id) => ({ tweet_id: id })],
+  repost: ["DeleteRetweet", (id) => ({ source_tweet_id: id })],
+  like: ["UnfavoriteTweet", (id) => ({ tweet_id: id })],
+  bookmark: ["DeleteBookmark", (id) => ({ tweet_id: id })],
+};
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let stopRequested = false;
+let opsLookedUp = false;
+
+// Which kind of item is this article on the current page, or null to ignore it.
+function kindOf(article, author, me) {
+  const has = (testId) => article.querySelector(`[data-testid="${testId}"]`);
+  const path = location.pathname.toLowerCase();
+  if (path === "/i/bookmarks") return has("removeBookmark") ? "bookmark" : null;
+  if (path.endsWith("/likes")) return has("unlike") ? "like" : null;
+  // On the Reposts tab only undo reposts, even of your own posts; never delete the original.
+  if (path.endsWith("/reposts")) return has("unretweet") ? "repost" : null;
+  if (author.toLowerCase() === me) return "post";
+  return has("unretweet") ? "repost" : null;
+}
+
+// X removes off-screen posts from the page, so this runs after every scroll.
+function harvest(me, seen, found) {
+  for (const article of document.querySelectorAll('article[data-testid="tweet"]')) {
+    const time = article.querySelector("time");
+    const link = time && time.closest("a");
+    if (!link) continue; // ads have no timestamp link
+    const [, author, , id] = new URL(link.href).pathname.split("/");
+    seen.add(id);
+    const kind = kindOf(article, author, me);
+    if (!kind) continue;
+    const text = article.querySelector('[data-testid="tweetText"]');
+    found.set(`${kind}:${id}`, {
+      kind,
+      id,
+      // For reposts, likes and bookmarks this is the original post's date.
+      date: time.dateTime,
+      text: text ? text.innerText : "",
+    });
+  }
+}
+
+async function scan(me) {
+  stopRequested = false;
+  const seen = new Set();
+  const found = new Map();
+  let idle = 0;
+  let previous = 0;
+  window.scrollTo(0, 0);
+  await sleep(2500);
+  while (idle < 15 && !stopRequested) {
+    harvest(me.toLowerCase(), seen, found);
+    idle = seen.size === previous ? idle + 1 : 0;
+    previous = seen.size;
+    chrome.runtime.sendMessage({ type: "progress", seen: seen.size }).catch(() => {});
+    window.scrollBy(0, window.innerHeight * 0.8);
+    await sleep(1500);
+  }
+  return [...found.values()];
+}
+
+async function lookUpOperationIds() {
+  if (opsLookedUp) return;
+  opsLookedUp = true;
+  const urls = [...document.scripts].map((s) => s.src).filter((s) => /\/main\.[^/]*\.js/.test(s));
+  for (const url of urls) {
+    try {
+      const code = await (await fetch(url)).text();
+      for (const name of Object.keys(OPS)) {
+        const match = code.match(new RegExp(`queryId:"([^"]+)",operationName:"${name}"`));
+        if (match) OPS[name] = match[1];
+      }
+    } catch {
+      // Keep the fallback IDs.
+    }
+  }
+}
+
+async function remove(kind, id) {
+  await lookUpOperationIds();
+  const csrf = document.cookie.match(/(?:^|; )ct0=([^;]+)/);
+  if (!csrf) throw new Error("Not signed in to X");
+  const [name, variables] = ACTIONS[kind];
+  const response = await fetch(`/i/api/graphql/${OPS[name]}/${name}`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      authorization: `Bearer ${BEARER}`,
+      "content-type": "application/json",
+      "x-csrf-token": csrf[1],
+      "x-twitter-auth-type": "OAuth2Session",
+      "x-twitter-active-user": "yes",
+    },
+    body: JSON.stringify({ variables: variables(id), queryId: OPS[name] }),
+  });
+  if (response.status === 429) {
+    const reset = Number(response.headers.get("x-rate-limit-reset")) * 1000;
+    return { retryAt: Math.max(reset, Date.now() + 60000) };
+  }
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const body = await response.json();
+  if (body.errors) throw new Error(body.errors[0].message);
+  return { removed: true };
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+  if (message.type === "ping") {
+    const profile = document.querySelector('a[data-testid="AppTabBar_Profile_Link"]');
+    reply({ handle: profile ? profile.getAttribute("href").slice(1) : null });
+  } else if (message.type === "stop") {
+    stopRequested = true;
+    reply({});
+  } else if (message.type === "scan") {
+    scan(message.handle).then((items) => reply({ items }), (e) => reply({ error: e.message }));
+    return true; // reply later
+  } else if (message.type === "remove") {
+    remove(message.kind, message.id).then(reply, (e) => reply({ error: e.message }));
+    return true;
+  }
+});

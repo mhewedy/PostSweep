@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "PostSweep",
+  "version": "0.1.0",
+  "description": "Preview and delete your old posts, reposts, likes and bookmarks on X.",
+  "minimum_chrome_version": "116",
+  "permissions": ["sidePanel", "storage"],
+  "host_permissions": ["https://x.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "PostSweep" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "content_scripts": [{ "matches": ["https://x.com/*"], "js": ["content.js"] }]
+}
