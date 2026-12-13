@@ -123,7 +123,7 @@ function render() {
     row.append(card);
     return row;
   }));
-  $("results").hidden = items.length === 0;
+  $("results").hidden = $("toolbar").hidden = items.length === 0;
   updateCounts();
 }
 

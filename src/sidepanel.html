@@ -29,22 +29,18 @@
     input:focus-visible, button:focus-visible, .chip:focus-within span { outline: 2px solid var(--accent); outline-offset: 1px; }
     input[type="checkbox"] { accent-color: var(--accent); }
 
-    /* What to clean: four equal tiles, icon above label. */
-    .chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
-    .chip { cursor: pointer; position: relative; }
+    /* What to clean: a row of small pills. */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .chip { flex: 1 0 auto; cursor: pointer; position: relative; }
     .chip input { position: absolute; opacity: 0; }
     .chip span {
-      display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; padding: 11px 2px 9px;
-      border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 12px; font-weight: 600;
-      white-space: nowrap; transition: border-color .15s, background .15s, color .15s;
+      display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 10px;
+      border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 600;
+      white-space: nowrap; transition: background .15s, color .15s, border-color .15s, box-shadow .15s;
     }
+    .chip span::before { content: ""; width: 14px; height: 14px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
     .chip:hover span { border-color: var(--accent); }
-    .chip span::before { content: ""; width: 20px; height: 20px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
-    .chip input:checked + span { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
-    .chip input:checked + span::after {
-      content: "✓"; position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; border-radius: 50%;
-      background: var(--accent); color: #fff; font-size: 9px; line-height: 14px; text-align: center;
-    }
+    .chip input:checked + span { color: #fff; border-color: transparent; background: linear-gradient(135deg, #3fb4fb, #1680d0); box-shadow: 0 2px 6px #1d9bf04d; }
     .chip.post { --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>'); }
     .chip.repost { --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l3 3-3 3M20 6H8a3 3 0 0 0-3 3v2M7 21l-3-3 3-3M4 18h12a3 3 0 0 0 3-3v-2"/></svg>'); }
     .chip.like { --icon: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-8-4.8-8-10.6A4.4 4.4 0 0 1 12 7a4.4 4.4 0 0 1 8 2.4C20 15.2 12 20 12 20z"/></svg>'); }
@@ -71,6 +67,12 @@
     #steps li.failed::before { content: "✕"; color: var(--danger); }
     #steps b { flex: none; min-width: 74px; }
     #steps span { color: var(--muted); }
+
+    /* Stays in place while the list scrolls under it. */
+    .top { position: sticky; top: 0; z-index: 1; background: var(--bg); margin: -12px -12px 0; padding: 12px 12px 6px; }
+    .top .card, .top progress { margin-bottom: 8px; }
+    #clear { min-width: 110px; padding: 9px 24px; font-size: 14px; }
+    @media (max-height: 560px) { .top { position: static; } } /* too short to pin */
 
     ul { list-style: none; padding: 0; margin: 8px 0 70px; }
     li label { display: flex; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin-bottom: 6px; cursor: pointer; }
@@ -110,6 +112,7 @@
   </style>
 </head>
 <body>
+  <div class="top">
   <div class="card">
     <div class="fields">
       <label><span class="title">Your handle</span><input id="handle" placeholder="without @"></label>
@@ -137,14 +140,15 @@
 
   <progress id="progress" hidden></progress>
   <div id="status" class="card" role="status"></div>
+  <div class="row" id="toolbar" hidden>
+    <label class="row"><input type="checkbox" id="all" checked> Select all</label>
+    <span id="count" style="margin-left:auto;color:var(--muted)"></span>
+    <button id="clear" class="ghost">Clear</button>
+  </div>
+  </div>
   <ul id="steps"></ul>
 
   <div id="results" hidden>
-    <div class="row">
-      <label class="row"><input type="checkbox" id="all" checked> Select all</label>
-      <span id="count" style="margin-left:auto;color:var(--muted)"></span>
-      <button id="clear" class="ghost" style="padding:3px 12px">Clear</button>
-    </div>
     <ul id="list"></ul>
     <div class="footer row">
       <button id="delete" class="danger">Delete</button>
