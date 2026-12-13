@@ -59,17 +59,19 @@ async function scan(me) {
   stopRequested = false;
   const seen = new Set();
   const found = new Map();
-  let idle = 0;
   let previous = 0;
   window.scrollTo(0, 0);
   await sleep(2500);
-  while (idle < 15 && !stopRequested) {
+  let lastNew = Date.now();
+  // Give up after 25 seconds without a new post, to allow for slow loading.
+  while (Date.now() - lastNew < 25000 && !stopRequested) {
     harvest(me.toLowerCase(), seen, found);
-    idle = seen.size === previous ? idle + 1 : 0;
+    if (seen.size > previous) lastNew = Date.now();
     previous = seen.size;
     chrome.runtime.sendMessage({ type: "progress", seen: seen.size }).catch(() => {});
-    window.scrollBy(0, window.innerHeight * 0.8);
-    await sleep(1500);
+    // Much bigger steps would skip posts, because X only draws those near the screen.
+    window.scrollBy(0, window.innerHeight * 1.5);
+    await sleep(600);
   }
   return [...found.values()];
 }

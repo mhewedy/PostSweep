@@ -35,17 +35,18 @@ async function open(url) {
   throw new Error("The X page did not load");
 }
 
-function pagesFor(kinds, handle, cutoff) {
+function pagesFor(kinds, handle, cutoff, deep) {
   const pages = [];
-  if (kinds.includes("post") || kinds.includes("repost")) {
-    pages.push(`https://x.com/${handle}/with_replies`);
-  }
   if (kinds.includes("post")) {
-    // Search often reaches older posts than the profile does.
+    // Search starts right at the cutoff date, so newer posts are never scrolled through.
     const query = encodeURIComponent(`from:${handle} until:${cutoff}`);
     pages.push(`https://x.com/search?q=${query}&src=typed_query&f=live`);
   }
   if (kinds.includes("repost")) pages.push(`https://x.com/${handle}/reposts`);
+  // The profile starts at today: slow, but can find items the pages above miss.
+  if (deep && (kinds.includes("post") || kinds.includes("repost"))) {
+    pages.push(`https://x.com/${handle}/with_replies`);
+  }
   if (kinds.includes("like")) pages.push(`https://x.com/${handle}/likes`);
   if (kinds.includes("bookmark")) pages.push("https://x.com/i/bookmarks");
   return pages;
@@ -111,7 +112,7 @@ async function preview() {
   const problems = [];
   tabId = await activeTabId();
 
-  for (const url of pagesFor(kinds, handle, cutoff)) {
+  for (const url of pagesFor(kinds, handle, cutoff, $("deep").checked)) {
     if (stopRequested) break;
     status(`Opening ${url}`);
     try {
