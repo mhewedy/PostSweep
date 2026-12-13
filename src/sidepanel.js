@@ -154,6 +154,7 @@ function setBusy(busy) {
   $("preview").disabled = busy;
   $("delete").disabled = busy;
   $("stop").disabled = !busy;
+  $("clear").disabled = busy;
   $("progress").hidden = !busy;
   $("progress").removeAttribute("value"); // moving bar until a total is known
 }
@@ -165,6 +166,9 @@ async function preview() {
   if (!/^\w+$/.test(handle) || !cutoff || !kinds.length) {
     return status("Enter your handle and a date, and tick at least one type.");
   }
+  items = []; // start over: don't show the last preview while scanning
+  render();
+  await save();
   const before = new Date(`${cutoff}T00:00:00Z`);
   const found = new Map();
   const problems = [];
@@ -275,6 +279,13 @@ async function run(task) {
 
 $("preview").onclick = () => run(preview);
 $("delete").onclick = askHowMany;
+$("clear").onclick = () => {
+  items = [];
+  render();
+  $("steps").replaceChildren();
+  status("");
+  save();
+};
 $("confirm").onclose = () => {
   const choice = $("confirm").returnValue;
   if (choice !== "some" && choice !== "all") return;
