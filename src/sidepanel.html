@@ -4,39 +4,100 @@
   <meta charset="utf-8">
   <title>PostSweep</title>
   <style>
-    :root { color-scheme: light dark; }
-    body { font: 13px system-ui, sans-serif; margin: 12px; }
-    fieldset { margin: 0 0 10px; }
-    label { display: inline-block; margin: 2px 10px 2px 0; }
-    button { padding: 6px 12px; margin: 4px 4px 4px 0; }
-    #status { margin: 8px 0; white-space: pre-wrap; }
-    ul { list-style: none; padding: 0; }
-    li { border-top: 1px solid #8884; padding: 6px 0; }
-    li p { margin: 2px 0 0 22px; overflow-wrap: anywhere; }
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f7f9; --card: #fff; --line: #e1e7ec; --text: #0f1419; --muted: #5b6b78;
+      --accent: #1d9bf0; --accent-soft: #e8f5fe; --danger: #e0245e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f1419; --card: #192027; --line: #2f3b45; --text: #e7e9ea; --muted: #8b98a5;
+        --accent-soft: #10303f;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { font: 13px/1.45 system-ui, sans-serif; margin: 0; padding: 12px; background: var(--bg); color: var(--text); }
+    [hidden] { display: none !important; }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .title { display: block; font-weight: 600; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input:not([type="checkbox"]) {
+      width: 100%; font: inherit; color: inherit; background: var(--bg);
+      border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
+    }
+    input:focus-visible, button:focus-visible, .chip:focus-within span { outline: 2px solid var(--accent); outline-offset: 1px; }
+    input[type="checkbox"] { accent-color: var(--accent); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+    .chip { cursor: pointer; }
+    .chip input { position: absolute; opacity: 0; }
+    .chip span { display: block; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+    .chip input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .chip input:checked + span::before { content: "✓ "; }
+
+    button { font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    .primary { background: var(--accent); color: #fff; flex: 1; }
+    .ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+    .danger { background: var(--danger); color: #fff; flex: 1; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .hint { display: flex; gap: 6px; align-items: center; color: var(--muted); margin: 0 0 12px; }
+
+    #status { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #status:empty { display: none; }
+    progress { width: 100%; height: 6px; accent-color: var(--accent); margin-bottom: 10px; }
+
+    ul { list-style: none; padding: 0; margin: 8px 0 70px; }
+    li label { display: flex; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin-bottom: 6px; cursor: pointer; }
+    li div { min-width: 0; flex: 1; }
+    .meta { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; }
+    .meta a { margin-left: auto; color: var(--accent); text-decoration: none; }
+    .badge { padding: 0 8px; border-radius: 999px; font-weight: 600; color: #fff; background: var(--accent); }
+    .badge.repost { background: #00875a; }
+    .badge.like { background: #c81e63; }
+    .badge.bookmark { background: #7856ff; }
+    li p { margin: 4px 0 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+    .footer { position: fixed; inset: auto 0 0 0; background: var(--card); border-top: 1px solid var(--line); padding: 10px 12px; }
+    .footer input[type="number"] { width: 64px; }
   </style>
 </head>
 <body>
-  <p><label>Your handle <input id="handle" placeholder="without @"></label></p>
-  <p><label>Older than <input id="cutoff" type="date"></label></p>
-  <fieldset>
-    <legend>What to clean</legend>
-    <label><input type="checkbox" name="kind" value="post" checked> Posts, replies, quotes</label>
-    <label><input type="checkbox" name="kind" value="repost" checked> Reposts</label>
-    <label><input type="checkbox" name="kind" value="like" checked> Likes</label>
-    <label><input type="checkbox" name="kind" value="bookmark" checked> Bookmarks</label>
-  </fieldset>
+  <div class="card">
+    <div class="fields">
+      <label><span class="title">Your handle</span><input id="handle" placeholder="without @"></label>
+      <label><span class="title">Older than</span><input id="cutoff" type="date"></label>
+    </div>
 
-  <p><label><input type="checkbox" id="deep"> Deep scan: also scroll the whole profile (slow)</label></p>
+    <div class="chips">
+      <label class="chip"><input type="checkbox" name="kind" value="post" checked><span>Posts &amp; replies</span></label>
+      <label class="chip"><input type="checkbox" name="kind" value="repost" checked><span>Reposts</span></label>
+      <label class="chip"><input type="checkbox" name="kind" value="like" checked><span>Likes</span></label>
+      <label class="chip"><input type="checkbox" name="kind" value="bookmark" checked><span>Bookmarks</span></label>
+    </div>
 
-  <button id="preview">Preview</button>
-  <button id="stop" disabled>Stop</button>
-  <div id="status"></div>
+    <label class="hint"><input type="checkbox" id="deep"> Deep scan: also scroll the whole profile (slow)</label>
+
+    <div class="row">
+      <button id="preview" class="primary">Preview</button>
+      <button id="stop" class="ghost" disabled>Stop</button>
+    </div>
+  </div>
+
+  <progress id="progress" hidden></progress>
+  <div id="status" class="card" role="status"></div>
 
   <div id="results" hidden>
-    <label><input type="checkbox" id="all" checked> Select all</label>
-    <label>Delete at most <input id="limit" type="number" min="0" value="5" style="width:60px"> (0 = no limit)</label>
-    <button id="delete">Delete</button>
+    <div class="row">
+      <label class="row"><input type="checkbox" id="all" checked> Select all</label>
+      <span id="count" style="margin-left:auto;color:var(--muted)"></span>
+    </div>
     <ul id="list"></ul>
+    <div class="footer row">
+      <label class="row" title="0 = no limit">Max <input id="limit" type="number" min="0" value="5"></label>
+      <button id="delete" class="danger">Delete</button>
+    </div>
   </div>
 
   <script src="sidepanel.js"></script>

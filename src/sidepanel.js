@@ -73,31 +73,52 @@ function render() {
       save();
     };
 
+    const badge = document.createElement("span");
+    badge.className = `badge ${item.kind}`;
+    badge.textContent = item.kind;
+
     const link = document.createElement("a");
     link.href = `https://x.com/i/status/${item.id}`;
     link.target = "_blank";
-    link.textContent = `${item.kind} · ${item.date.slice(0, 10)}`;
+    link.textContent = "Open ↗";
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.append(badge, item.date.slice(0, 10), link);
 
     const text = document.createElement("p");
     text.dir = "auto";
-    text.textContent = item.text.slice(0, 200);
+    text.textContent = item.text.slice(0, 200) || "(no text)";
 
-    row.append(box, " ", link, text);
+    const body = document.createElement("div");
+    body.append(meta, text);
+    const card = document.createElement("label");
+    card.append(box, body);
+    row.append(card);
     return row;
   }));
   $("results").hidden = items.length === 0;
   resetDelete();
 }
 
+// How many ticked items the next delete would take.
+function queueSize() {
+  const selected = items.filter((i) => i.selected).length;
+  return Math.min(selected, Number($("limit").value) || Infinity);
+}
+
 function resetDelete() {
   confirming = false;
-  $("delete").textContent = "Delete";
+  $("delete").textContent = `Delete ${queueSize()}`;
+  $("count").textContent = `${items.filter((i) => i.selected).length} of ${items.length} selected`;
 }
 
 function setBusy(busy) {
   $("preview").disabled = busy;
   $("delete").disabled = busy;
   $("stop").disabled = !busy;
+  $("progress").hidden = !busy;
+  $("progress").removeAttribute("value"); // moving bar until a total is known
 }
 
 async function preview() {
@@ -178,6 +199,8 @@ async function deleteSelected() {
       if (failures === 5) break;
     }
     status(`Removed ${removed} of ${queue.length}`);
+    $("progress").max = queue.length;
+    $("progress").value = removed;
     await sleep(DELAY_MS + Math.random() * 1000);
   }
 
