@@ -75,6 +75,18 @@ The page scrolls **by itself**. That's normal.
 - **Preview never deletes anything.**
 - Tired of waiting? Click **Stop**. What was found stays.
 
+### Where does PostSweep look?
+
+| You tick | It normally looks at | **Deep scan** also looks at |
+|---|---|---|
+| Posts | X search | Your profile's **Replies** tab |
+| Reposts | Your profile's **Reposts** tab | Your profile's **Replies** tab |
+| Likes | Your profile's **Likes** tab | Nothing extra |
+| Bookmarks | Your **Bookmarks** page | Nothing extra |
+
+**Deep scan** is for posts and reposts that the normal way missed. It is slow, because it scrolls
+your whole profile.
+
 ---
 
 ## Part 3 · Delete
