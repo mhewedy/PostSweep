@@ -2,7 +2,7 @@
 
 ### Delete your old posts, reposts, likes and bookmarks on X (Twitter)
 
-Pick a date. Look at what's older. Delete what you choose.
+Pick the dates. Look at what's there. Delete what you choose.
 
 ✅ Free  ✅ No programming  ✅ Chrome or Edge, on a **computer** (not a phone)
 
@@ -55,12 +55,12 @@ click **Extract**.
 Go to [x.com](https://x.com), sign in, and click the PostSweep icon <img src="src/icons/icon16.png" alt="PostSweep icon">.
 A panel opens on the side.
 
-<img src="docs/images/search.jpg" width="560" alt="The panel: 1 your handle, 2 the date, 3 what to look for, 4 Preview">
+<img src="docs/images/search.jpg" width="560" alt="The panel: 1 your handle, 2 the dates, 3 what to look for, 4 Preview">
 
 | | What to do |
 |---|---|
 | **1** | Check your username (without `@`) |
-| **2** | Pick a date. Only things **older** than this are listed |
+| **2** | Pick **From** and **To**. Leave From as **The beginning** to get everything up to To |
 | **3** | Choose what to look for. **✓ = yes** |
 | **4** | Click **Preview** |
 

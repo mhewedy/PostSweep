@@ -67,7 +67,7 @@ function retryButton() {
 // Minutes to wait before each retry, in a row.
 const BACKOFF = [1, 2, 4, 8, 15, 15];
 
-async function scan(me, kinds, before) {
+async function scan(me, kinds, after, before) {
   stopRequested = false;
   const seen = new Set();
   const found = new Map();
@@ -86,7 +86,7 @@ async function scan(me, kinds, before) {
     }
     previous = seen.size;
     const matched = [...found.values()]
-      .filter((i) => kinds.includes(i.kind) && Date.parse(i.date) < before).length;
+      .filter((i) => kinds.includes(i.kind) && Date.parse(i.date) >= after && Date.parse(i.date) < before).length;
     chrome.runtime.sendMessage({ type: "progress", seen: seen.size, matched, reached }).catch(() => {});
     // X stopped loading, usually a rate limit: wait, then press its Retry button.
     if (retryButton()) {
@@ -178,7 +178,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     stopRequested = true;
     reply({});
   } else if (message.type === "scan") {
-    scan(message.handle, message.kinds, message.before).then(reply, (e) => reply({ error: e.message }));
+    scan(message.handle, message.kinds, message.after, message.before).then(reply, (e) => reply({ error: e.message }));
     return true; // reply later
   } else if (message.type === "remove") {
     remove(message.kind, message.id).then(reply, (e) => reply({ error: e.message }));

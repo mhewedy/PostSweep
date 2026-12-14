@@ -52,12 +52,14 @@ async function open(url) {
   throw new Error("The X page did not load");
 }
 
-function pagesFor(kinds, handle, cutoff, deep) {
+function pagesFor(kinds, handle, from, before, deep) {
   const pages = [];
   const add = (label, url) => pages.push({ label, url });
   if (kinds.includes("post")) {
-    // Search starts right at the cutoff date, so newer posts are never scrolled through.
-    const query = encodeURIComponent(`from:${handle} until:${cutoff}`);
+    // Search covers just the chosen dates, so nothing else is scrolled through.
+    const since = from ? ` since:${from}` : "";
+    const until = new Date(before).toISOString().slice(0, 10); // search excludes this day
+    const query = encodeURIComponent(`from:${handle}${since} until:${until}`);
     add("Posts", `https://x.com/search?q=${query}&src=typed_query&f=live`);
   }
   if (kinds.includes("repost")) add("Reposts", `https://x.com/${handle}/reposts`);
@@ -106,6 +108,7 @@ function save() {
   return chrome.storage.local.set({
     items,
     handle: $("handle").value.trim(),
+    from: $("from").value,
     cutoff: $("cutoff").value,
   });
 }
@@ -185,20 +188,24 @@ function setBusy(busy) {
 
 async function preview() {
   const handle = $("handle").value.trim().replace(/^@/, "");
+  const from = $("from").value;
   const cutoff = $("cutoff").value;
   const kinds = chosenKinds();
   if (!/^\w+$/.test(handle) || !cutoff || !kinds.length) {
-    return status("Enter your handle and a date, and tick at least one type.");
+    return status("Enter your handle and the To date, and tick at least one type.");
   }
+  if (from > cutoff) return status("The From date is after the To date.");
   items = []; // start over: don't show the last preview while scanning
   render();
   await save();
-  const before = new Date(`${cutoff}T00:00:00Z`);
+  // Both days are included.
+  const after = from ? Date.parse(`${from}T00:00:00Z`) : 0;
+  const before = Date.parse(`${cutoff}T00:00:00Z`) + 24 * 60 * 60 * 1000;
   const found = new Map();
   const problems = [];
   tabId = await activeTabId();
 
-  const steps = pagesFor(kinds, handle, cutoff, $("deep").checked);
+  const steps = pagesFor(kinds, handle, from, before, $("deep").checked);
   const setStep = showSteps(steps);
   const start = Date.now();
 
@@ -228,10 +235,11 @@ async function preview() {
     };
     try {
       await open(url);
-      const result = await send({ type: "scan", handle, kinds, before: before.getTime() });
+      const result = await send({ type: "scan", handle, kinds, after, before });
       if (result.error) throw new Error(result.error);
       for (const item of result.items) {
-        if (kinds.includes(item.kind) && new Date(item.date) < before) {
+        const time = Date.parse(item.date);
+        if (kinds.includes(item.kind) && time >= after && time < before) {
           found.set(`${item.kind}:${item.id}`, { ...item, selected: true });
         }
       }
@@ -348,11 +356,12 @@ chrome.runtime.onMessage.addListener((message) => {
 });
 
 (async () => {
-  const saved = await chrome.storage.local.get(["items", "handle", "cutoff"]);
+  const saved = await chrome.storage.local.get(["items", "handle", "from", "cutoff"]);
   items = saved.items || [];
   $("handle").value = saved.handle || "";
   $("cutoff").value = saved.cutoff || "";
-  window.showCutoff();
+  $("from").value = saved.from || "";
+  window.showDates();
   render();
   if (!saved.handle) {
     tabId = await activeTabId();

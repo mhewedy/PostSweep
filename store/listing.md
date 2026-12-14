@@ -10,7 +10,7 @@ Copy each part into the matching field of the developer dashboard.
 
 PostSweep cleans up your own old activity on X.
 
-- Pick a cutoff date and what to clean: posts, replies, quotes, reposts, likes, bookmarks.
+- Pick a date range and what to clean: posts, replies, quotes, reposts, likes, bookmarks.
 - Preview first. Nothing is removed until you confirm.
 - Untick anything you want to keep.
 - Delete in small batches, with a Stop button.
