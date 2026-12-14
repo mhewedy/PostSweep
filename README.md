@@ -75,7 +75,13 @@ The page scrolls **by itself**. That's normal.
 - **Preview never deletes anything.**
 - Tired of waiting? Click **Stop**. What was found stays.
 
-### Where does PostSweep look?
+### Where does PostSweep look, and which date counts?
+
+> 📝 **Note:** only items between **From** and **To** are listed. For reposts, likes and
+> bookmarks, the date is when the **original post** was written, not when you reposted, liked or
+> saved it. Example: a 2021 post you liked last week counts as 2021.
+>
+> A short date range makes **Posts** faster. The other three always scroll the whole tab.
 
 | You tick | It normally looks at | **Deep scan** also looks at |
 |---|---|---|

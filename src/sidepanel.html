@@ -73,6 +73,7 @@
     .row { display: flex; gap: 8px; align-items: center; }
     .where { margin: -4px 0 12px; font-size: 12px; color: var(--muted); }
     .where summary { cursor: pointer; color: var(--accent); }
+    .where p { margin: 6px 0 0; }
     .where table { width: 100%; margin-top: 6px; border-collapse: collapse; }
     .where th, .where td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
     /* Deep scan only matters for posts and reposts. */
@@ -188,7 +189,9 @@
 
     <label class="hint"><input type="checkbox" id="deep"> <span><b>Deep scan</b>: also check my profile's <b>Replies</b> tab for missed posts and reposts (slow)</span></label>
     <details class="where">
-      <summary>Where does PostSweep look?</summary>
+      <summary>Where does PostSweep look, and which date counts?</summary>
+      <p>Only items between <b>From</b> and <b>To</b> are listed. For reposts, likes and bookmarks
+      the date is when the <b>original post</b> was written, and the whole tab is scrolled.</p>
       <table>
         <tr><th>Ticked</th><th>Normally looks at</th><th>Deep scan adds</th></tr>
         <tr><td>Posts</td><td>X search</td><td>Profile › Replies tab</td></tr>
