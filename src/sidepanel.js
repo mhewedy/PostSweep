@@ -192,7 +192,7 @@ async function preview() {
   const cutoff = $("cutoff").value;
   const kinds = chosenKinds();
   if (!/^\w+$/.test(handle) || !cutoff || !kinds.length) {
-    return status("Enter your handle and the To date, and tick at least one type.");
+    return status("Enter your username and the To date, and tick at least one type.");
   }
   if (from > cutoff) return status("The From date is after the To date.");
   items = []; // start over: don't show the last preview while scanning

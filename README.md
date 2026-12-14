@@ -55,7 +55,7 @@ click **Extract**.
 Go to [x.com](https://x.com), sign in, and click the PostSweep icon <img src="src/icons/icon16.png" alt="PostSweep icon">.
 A panel opens on the side.
 
-<img src="docs/images/search.jpg" width="560" alt="The panel: 1 your handle, 2 the dates, 3 what to look for, 4 Preview">
+<img src="docs/images/search.jpg" width="560" alt="The panel: 1 your username, 2 the dates, 3 what to look for, 4 Preview">
 
 | | What to do |
 |---|---|

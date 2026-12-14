@@ -33,7 +33,7 @@ PostSweep is not affiliated with or endorsed by X Corp.
 
 **sidePanel:** Shows the controls and preview list beside the X page.
 
-**storage:** Saves the handle, cutoff date and preview list in the browser.
+**storage:** Saves the username, cutoff date and preview list in the browser.
 
 **Host permission (x.com):** Reads the user's own items from X pages and sends the delete
 requests the user confirms.
